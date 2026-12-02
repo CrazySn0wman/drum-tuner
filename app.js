@@ -84,13 +84,13 @@
   }
   // Heads currently fitted (as Dmitry described them). Editable in drum settings.
   const KNOWN_HEADS = {
-    tom: { batter: 'Remo Ambassador Coated', reso: 'Remo Ambassador Clear' },
-    floor: { batter: 'Remo Ambassador Coated', reso: 'Remo Ambassador Clear' },
+    tom: { batter: 'Remo Emperor Coated', reso: 'Remo Ambassador Clear' },
+    floor: { batter: 'Remo Emperor Coated', reso: 'Remo Ambassador Clear' },
     snare: { batter: 'Remo CS Ambassador Coated (black dot)', reso: 'Remo Encore Ambassador Hazy' },
     kick: { batter: '', reso: '' },
   };
   // Earlier defaults that turned out to be wrong: replace them if the user hasn't edited them.
-  const OLD_HEADS = ['Evans EC2 SST Clear', 'Remo CS Ambassador Coated (black dot) + E-Ring', 'Remo Powerstroke 3 white, 5" port'];
+  const OLD_HEADS = ['Remo Ambassador Coated', 'Evans EC2 SST Clear', 'Remo CS Ambassador Coated (black dot) + E-Ring', 'Remo Powerstroke 3 white, 5" port'];
   function withHeads(d) {
     if (!d.headInfo) d.headInfo = Object.assign({ batter: '', reso: '' }, KNOWN_HEADS[d.type] || {});
     const k = KNOWN_HEADS[d.type] || {};
