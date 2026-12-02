@@ -1,5 +1,5 @@
 // Offline cache: network first (so updates arrive), cache as fallback.
-const CACHE = 'drum-tuner-v2';
+const CACHE = 'drum-tuner-v3';
 const FILES = ['./', 'index.html', 'app.js', 'dsp.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', (e) => {

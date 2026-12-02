@@ -54,6 +54,14 @@
   // Kick: fundamental → [batter lug, resonant lug]
   const KICK = { C1: [49, 74], 'C#1': [52, 78], D1: [55, 82], 'D#1': [58, 87], E1: [61, 91], F1: [64, 96], 'F#1': [68, 101], G1: [71, 107] };
 
+  // Style presets: a starting point per genre. Tom intervals stay as chosen; this shifts the set,
+  // picks the top/bottom balance and the snare/kick notes (all within the Tune-Bot ranges).
+  const STYLES = {
+    rock: { label: 'Rock', transpose: -1, res: 'high', snare: 'F3', kick: 'D1', text: 'toms a bit lower than the table, bottom heads higher for attack and a slight pitch drop, a full-bodied snare and a low kick' },
+    pop: { label: 'Pop / funk', transpose: 1, res: 'high', snare: 'G#3', kick: 'E1', text: 'toms a little higher, a crisp, cracking snare and a tighter kick' },
+    jazz: { label: 'Jazz', transpose: 3, res: 'max', snare: 'A3', kick: 'F#1', text: 'high, open, singing toms with both heads equal, a high snare and a short, tonal kick' },
+    heavy: { label: 'Heavy / metal', transpose: -2, res: 'medium', snare: 'E3', kick: 'D1', text: 'low, punchy toms with a shorter decay, a fat low snare and a low kick' },
+  };
   const RANGES = { snare: [120, 700], tom: [60, 500], floor: [40, 350], kick: [30, 220], other: [40, 1000] };
   const TYPE_NAMES = { snare: 'Snare', tom: 'Tom', floor: 'Floor tom', kick: 'Kick', other: 'Drum' };
   const HEAD_NAMES = { batter: 'Top head', reso: 'Bottom head', fund: 'Pitch check' };
@@ -71,21 +79,48 @@
       id: uid(), name: name || TYPE_NAMES[type] + ' ' + size + '"', type, size, lugs, order: 'star',
       tolerance: type === 'snare' ? 1.5 : 1, mode: 'batter',
       heads: { batter: newHead(), reso: newHead() }, fund: null, fundChecks: [],
+      headInfo: { batter: '', reso: '' },
     };
+  }
+  // Heads Dmitry ordered (MusicStore 06/2020, Drum Design 05/2021). Editable in drum settings.
+  const KNOWN_HEADS = {
+    tom: { batter: 'Evans EC2 SST Clear', reso: 'Remo Ambassador Clear' },
+    floor: { batter: 'Evans EC2 SST Clear', reso: 'Remo Ambassador Clear' },
+    snare: { batter: 'Remo CS Ambassador Coated (black dot) + E-Ring', reso: 'Remo Encore Ambassador Hazy' },
+    kick: { batter: '', reso: 'Remo Powerstroke 3 white, 5" port' },
+  };
+  function withHeads(d) {
+    if (!d.headInfo) d.headInfo = Object.assign({ batter: '', reso: '' }, KNOWN_HEADS[d.type] || {});
+    return d;
   }
   function defaultDrums() {
     // Pearl Decade Maple: 14x5.5 snare (8 lugs), 10x7 + 12x8 toms and 16x16 floor tom (6 lugs per head).
-    return [newDrum('snare', 14, 8, 'Snare 14"'), newDrum('tom', 10, 6, 'Tom 10"'), newDrum('tom', 12, 6, 'Tom 12"'), newDrum('floor', 16, 6, 'Floor tom 16"')];
+    // 22x18 kick: 8 lugs per head.
+    return [newDrum('snare', 14, 8, 'Snare 14"'), newDrum('tom', 10, 6, 'Tom 10"'), newDrum('tom', 12, 6, 'Tom 12"'),
+      newDrum('floor', 16, 6, 'Floor tom 16"'), newDrum('kick', 22, 8, 'Kick 22"')].map((d) => { d.headInfo = null; return withHeads(d); });
+  }
+  function styleKit(id, toms) {
+    const st = STYLES[id];
+    return { style: id, toms: toms || 'auto', transpose: st.transpose, res: st.res, snare: st.snare, kick: st.kick };
+  }
+  function migrate(s) {
+    if (!s.kickAdded) {
+      if (!s.drums.some((d) => d.type === 'kick')) s.drums.push(newDrum('kick', 22, 8, 'Kick 22"'));
+      s.kickAdded = true;
+    }
+    if (!s.kit.style) s.kit = styleKit('rock', s.kit.toms);
+    s.drums.forEach(withHeads);
+    return s;
   }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE_KEY));
-      if (s && s.drums && s.drums.length) return s;
+      if (s && s.drums && s.drums.length) return migrate(s);
     } catch (e) { /* storage unavailable */ }
     const drums = defaultDrums();
     return {
-      v: 2, drums, current: drums[1].id, sens: 6, auto: true, voice: false, view: 'tune',
-      kit: { toms: 'auto', transpose: 0, res: 'high', snare: 'F#3', kick: 'E1' },
+      v: 2, drums, current: drums[1].id, sens: 6, auto: true, voice: false, view: 'tune', kickAdded: true,
+      kit: styleKit('rock'),
     };
   }
   let store = load();
@@ -495,7 +530,7 @@
       const m = b.dataset.mode;
       const st = m === 'fund' ? fundSummary(d) : headSummary(d, m);
       b.classList.toggle('on', m === d.mode);
-      b.innerHTML = HEAD_NAMES[m] + (st.kind === 'good' ? ' <span style="color:var(--good)">✓</span>' : '');
+      b.innerHTML = (d.type === 'kick' ? { batter: 'Batter', reso: 'Front head', fund: 'Pitch check' }[m] : HEAD_NAMES[m]) + (st.kind === 'good' ? ' <span style="color:var(--good)">✓</span>' : '');
     });
     renderDrum(d);
     renderInstruction(d);
@@ -805,11 +840,13 @@
       html = '<b style="color:var(--text)">Top head:</b> mute the bottom head ' + (kick ? '(a pillow inside the kick helps)' : '(lay the drum top-up on a towel or cushion)') +
         ', rest a finger lightly in the middle of the top head, and tap gently with a stick about 2–3 cm in from each lug. Hold the phone 20–40 cm away. Always finish a lug by <b>tightening up</b> to the pitch.';
     } else if (d.mode === 'reso') {
-      html = '<b style="color:var(--text)">Bottom head:</b> ' + (snare ? '<b>turn the snares off</b> with the throw-off lever, then ' : '') +
+      if (kick) html = '<b style="color:var(--text)">Front head (kick):</b> lay the kick on its side or make sure the batter is muted (pillow touching it), then tap about 3 cm in from each lug. The port hole makes this head ring less, which is normal.';
+      else html = '<b style="color:var(--text)">Bottom head:</b> ' + (snare ? '<b>turn the snares off</b> with the throw-off lever, then ' : '') +
         'flip the drum (or lay it top-down on a towel) so the top head is muted, and tap the bottom head the same way: finger lightly in the middle, about 2–3 cm in from each lug.';
     } else {
       html = '<b style="color:var(--text)">Pitch check:</b> put the drum back on its stand (floor tom on its legs) with both heads free, nothing touching them' +
-        (snare ? ' and the snares off' : '') + '. Hit the centre at medium strength. This is the drum\'s real note, the one that has to fit with the rest of the kit.';
+        (snare ? ' and the snares off' : '') + '. Hit the centre at medium strength. This is the drum\'s real note, the one that has to fit with the rest of the kit.' +
+        (kick ? ' <b>Kick:</b> its note sits near the bottom of what a phone mic hears, and the port hole and any pillow inside change it, so treat this as a rough guide and trust the lug steps more.' : '');
     }
     $('howTo').innerHTML = html;
   }
@@ -860,9 +897,14 @@
     $('pKick').value = store.kit.kick;
     $('pKickWrap').style.display = drums().some((d) => d.type === 'kick') ? '' : 'none';
 
+    $('pStyle').innerHTML = Object.keys(STYLES).map((k) => '<option value="' + k + '">' + STYLES[k].label + '</option>').join('') +
+      '<option value="custom">Custom</option>';
+    $('pStyle').value = store.kit.style || 'custom';
     const tp = tomPlan();
     const sorted = toms.slice().sort((a, b) => a.size - b.size).filter((d) => tp.funds[d.id]);
     let txt = '';
+    const sty = STYLES[store.kit.style];
+    if (sty) txt += '<b style="color:var(--text)">' + sty.label + ':</b> ' + sty.text + '. These are starting points, not rules. Fine-tune by ear and pick <i>Custom</i>.<br><br>';
     if (sorted.length) {
       txt += '<b style="color:var(--text)">Toms:</b> ' + sorted.map((d) => d.size + '" ' + hzNote(tp.funds[d.id]).name).join(' → ') + '. ';
       if (sorted.length > 1) {
@@ -971,14 +1013,16 @@
       const sums = { batter: headSummary(d, 'batter'), reso: headSummary(d, 'reso'), fund: fundSummary(d) };
       wrap.innerHTML = '<div><div class="name">' + esc(d.name) + '</div><div class="plan">' +
         (p ? 'Note ' + hzNote(p.fund).name + ' (' + fmt(p.fund, 0) + ' Hz) · top lugs ' + fmt(target(d, 'batter'), 0) + ' Hz · bottom lugs ' + fmt(target(d, 'reso'), 0) + ' Hz'
-          : 'No plan for this drum type: match lugs to a reference') + '</div></div>';
+          : 'No plan for this drum type: match lugs to a reference') + '</div>' +
+        ((d.headInfo && (d.headInfo.batter || d.headInfo.reso)) ? '<div class="plan">Heads: ' + esc(d.headInfo.batter || '?') + ' / ' + esc(d.headInfo.reso || '?') + '</div>' : '') +
+        '</div>';
       const chips = document.createElement('div');
       chips.className = 'chips';
       ['batter', 'reso', 'fund'].forEach((m) => {
         const b = document.createElement('button');
         b.className = 'chipBtn';
         b.innerHTML = '<i class="dot" style="background:' + COLORS[sums[m].kind] + '"></i>' +
-          { batter: 'Top', reso: 'Bottom', fund: 'Pitch' }[m] + ': ' + esc(sums[m].text);
+          (d.type === 'kick' ? { batter: 'Batter', reso: 'Front', fund: 'Pitch' } : { batter: 'Top', reso: 'Bottom', fund: 'Pitch' })[m] + ': ' + esc(sums[m].text);
         b.addEventListener('click', () => goTo(d.id, m));
         chips.appendChild(b);
       });
@@ -1000,6 +1044,7 @@
   $('fSize').innerHTML = SIZES.map((s) => '<option value="' + s + '">' + s + '"</option>').join('');
   function openSettings() {
     const d = drum(), hk = d.mode === 'fund' ? 'batter' : d.mode, h = d.heads[hk];
+    $('fHeadTop').value = (d.headInfo && d.headInfo.batter) || ''; $('fHeadBottom').value = (d.headInfo && d.headInfo.reso) || '';
     $('fName').value = d.name; $('fType').value = d.type; $('fSize').value = String(d.size);
     $('fLugs').value = d.lugs; $('fOrder').value = d.order;
     $('fTargetLbl').textContent = 'Target for the ' + (hk === 'batter' ? 'top' : 'bottom') + ' head';
@@ -1015,6 +1060,7 @@
     const lugs = +$('fLugs').value;
     if (lugs !== d.lugs) { d.heads = { batter: newHead(), reso: newHead() }; }
     d.name = $('fName').value.trim() || d.name;
+    d.headInfo = { batter: $('fHeadTop').value.trim(), reso: $('fHeadBottom').value.trim() };
     d.type = $('fType').value; d.size = +$('fSize').value; d.lugs = lugs; d.order = $('fOrder').value;
     const hh = d.heads[hk];
     hh.targetMode = $('fTargetMode').value; hh.manualHz = +$('fManual').value || h.manualHz;
@@ -1063,10 +1109,16 @@
   });
   $('drumSelect').addEventListener('change', (e) => { clearTimeout(autoTimer); ctx().current = e.target.value; lastTap = null; persist(); render(); });
   const planChange = () => {
-    store.kit = { toms: $('pInterval').value, transpose: +$('pTranspose').value, res: $('pRes').value, snare: $('pSnare').value, kick: $('pKick').value };
+    store.kit = { style: 'custom', toms: $('pInterval').value, transpose: +$('pTranspose').value, res: $('pRes').value, snare: $('pSnare').value, kick: $('pKick').value };
     save(); render();
   };
   ['pInterval', 'pTranspose', 'pRes', 'pSnare', 'pKick'].forEach((id) => $(id).addEventListener('change', planChange));
+  $('pStyle').addEventListener('change', () => {
+    const v = $('pStyle').value;
+    if (STYLES[v]) store.kit = styleKit(v, store.kit.toms);
+    else store.kit.style = 'custom';
+    save(); render();
+  });
   $('demoBtn').addEventListener('click', () => (demo ? stopDemo() : startDemo()));
   $('demoTap').addEventListener('click', demoTap);
   $('demoTighten').addEventListener('click', () => demoTurn(1));
