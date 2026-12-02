@@ -82,15 +82,19 @@
       headInfo: { batter: '', reso: '' },
     };
   }
-  // Heads Dmitry ordered (MusicStore 06/2020, Drum Design 05/2021). Editable in drum settings.
+  // Heads currently fitted (as Dmitry described them). Editable in drum settings.
   const KNOWN_HEADS = {
-    tom: { batter: 'Evans EC2 SST Clear', reso: 'Remo Ambassador Clear' },
-    floor: { batter: 'Evans EC2 SST Clear', reso: 'Remo Ambassador Clear' },
-    snare: { batter: 'Remo CS Ambassador Coated (black dot) + E-Ring', reso: 'Remo Encore Ambassador Hazy' },
-    kick: { batter: '', reso: 'Remo Powerstroke 3 white, 5" port' },
+    tom: { batter: 'Remo Ambassador Coated', reso: 'Remo Ambassador Clear' },
+    floor: { batter: 'Remo Ambassador Coated', reso: 'Remo Ambassador Clear' },
+    snare: { batter: 'Remo CS Ambassador Coated (black dot)', reso: 'Remo Encore Ambassador Hazy' },
+    kick: { batter: '', reso: '' },
   };
+  // Earlier defaults that turned out to be wrong: replace them if the user hasn't edited them.
+  const OLD_HEADS = ['Evans EC2 SST Clear', 'Remo CS Ambassador Coated (black dot) + E-Ring', 'Remo Powerstroke 3 white, 5" port'];
   function withHeads(d) {
     if (!d.headInfo) d.headInfo = Object.assign({ batter: '', reso: '' }, KNOWN_HEADS[d.type] || {});
+    const k = KNOWN_HEADS[d.type] || {};
+    ['batter', 'reso'].forEach((hk) => { if (OLD_HEADS.includes(d.headInfo[hk])) d.headInfo[hk] = k[hk] || ''; });
     return d;
   }
   function defaultDrums() {
