@@ -12,17 +12,9 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
   :root {
-    --bg: #111111;
-    --surface: #191919;
-    --card: #222222;
-    --line: #333333;
-    --text: #efefef;
-    --text-2: #9c9c9c;
-    --accent: #338ced;
-    --good: #0aac23;
-    --warn: #fbb315;
-    --crit: #dc3c3d;
-    --idle: #4a4a4a;
+    --bg: #111111; --surface: #191919; --card: #222222; --line: #333333;
+    --text: #efefef; --text-2: #9c9c9c; --accent: #338ced;
+    --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d; --idle: #4a4a4a;
     --radius: 14px;
   }
   * { box-sizing: border-box; }
@@ -34,79 +26,83 @@
   }
   main { max-width: 520px; margin: 0 auto; padding: 12px 14px 40px; display: grid; gap: 12px; }
   button, select, input { font: inherit; color: inherit; }
-  button {
-    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-    padding: 10px 14px; cursor: pointer; touch-action: manipulation;
-  }
+  button { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; touch-action: manipulation; }
   button:active { transform: scale(0.98); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   button.ghost { background: transparent; }
   button:disabled { opacity: 0.4; }
-  select, input[type=number], input[type=text] {
-    background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%;
-  }
+  select, input[type=number], input[type=text] { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%; }
+
+  .seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 11px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 8px 6px; border-radius: 8px; font-size: 14px; color: var(--text-2); }
+  .seg button.on { background: #3a3a3a; color: var(--text); font-weight: 600; }
 
   header { display: flex; gap: 8px; align-items: center; }
-  header select { flex: 1; font-weight: 600; }
+  header .seg { flex: 1; }
   header .icon { width: 44px; padding: 10px 0; text-align: center; }
 
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
   .muted { color: var(--text-2); }
   .row { display: flex; gap: 8px; }
   .row > * { flex: 1; }
+  h3 { margin: 0 0 8px; font-size: 15px; }
+  .small { font-size: 13px; }
 
-  /* Drum diagram */
-  #drumWrap { position: relative; padding: 6px 0 0; }
+  #drumRow { display: flex; gap: 8px; }
+  #drumRow select { flex: 1; font-weight: 600; }
+
   #drum { width: 100%; height: auto; display: block; touch-action: manipulation; }
   #drum .lug { cursor: pointer; }
   #drum .pulse { animation: pulse 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
   @keyframes pulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.9); } }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
 
-  /* Instruction */
   #instr { display: grid; gap: 10px; }
   #verdict { display: flex; align-items: center; gap: 12px; }
-  #verdictIcon {
-    width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
-    font-size: 28px; font-weight: 700; color: #111; background: var(--idle); flex: none;
-  }
-  #verdictText { font-size: 26px; font-weight: 750; letter-spacing: .3px; line-height: 1.1; }
+  #verdictIcon { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 700; color: #111; background: var(--idle); flex: none; }
+  #verdictText { font-size: 25px; font-weight: 750; letter-spacing: .3px; line-height: 1.1; }
   #verdictSub { color: var(--text-2); font-size: 14px; margin-top: 2px; }
-  #tip { font-size: 13px; color: var(--text-2); border-left: 3px solid var(--line); padding-left: 10px; }
+  .tip { font-size: 13px; color: var(--text-2); border-left: 3px solid var(--line); padding-left: 10px; }
+  .tip.strong { border-left-color: var(--warn); color: var(--text); }
   #meter { width: 100%; height: auto; display: block; }
 
-  /* Mic */
   #micBtn { width: 100%; font-size: 17px; padding: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; }
   #level { width: 70px; height: 8px; background: rgba(255,255,255,.25); border-radius: 4px; overflow: hidden; }
   #levelBar { height: 100%; width: 0; background: #fff; border-radius: 4px; }
   #status { font-size: 13px; text-align: center; min-height: 18px; }
 
-  /* Stats + chart */
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
-  .stat .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .v { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .stat .l { font-size: 12px; color: var(--text-2); }
   .chartTitle { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-  #chartWrap { position: relative; }
-  #chart { width: 100%; height: auto; display: block; }
-  #tooltip {
-    position: absolute; pointer-events: none; background: #2c2c2c; border: 1px solid var(--line);
-    border-radius: 8px; padding: 6px 8px; font-size: 12px; white-space: nowrap; display: none; z-index: 2;
-  }
+  .chartWrap { position: relative; }
+  .chartWrap svg { width: 100%; height: auto; display: block; }
+  .tooltip { position: absolute; pointer-events: none; background: #2c2c2c; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12px; white-space: nowrap; display: none; z-index: 2; }
   details summary { cursor: pointer; color: var(--text-2); font-size: 13px; }
   #spec { width: 100%; height: 140px; display: block; margin-top: 8px; }
-  table.lugs { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
-  table.lugs td, table.lugs th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+  table.t td, table.t th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
 
-  /* Demo */
+  .kitDrum { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .kitDrum:last-child { border-bottom: 0; }
+  .kitDrum .name { font-weight: 650; }
+  .kitDrum .plan { font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chipBtn { font-size: 12.5px; padding: 6px 9px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
+  .planGrid label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+  .planGrid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+
   #demoBar { display: none; gap: 8px; }
   body.demo #demoBar { display: flex; }
   body.demo #micBtn { display: none; }
   #demoBanner { display: none; background: #2a2412; border: 1px solid #5a4a14; color: var(--warn); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
   body.demo #demoBanner { display: block; }
 
-  /* Settings dialog */
+  .view { display: none; gap: 12px; }
+  .view.on { display: grid; }
+
   dialog { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); width: min(480px, 94vw); padding: 16px; }
   dialog::backdrop { background: rgba(0,0,0,.6); }
   dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); margin-bottom: 10px; }
@@ -119,114 +115,166 @@
 <body>
 <main>
   <header>
-    <select id="drumSelect" aria-label="Drum"></select>
-    <button class="icon" id="addDrum" title="New drum" aria-label="New drum">＋</button>
-    <button class="icon" id="settingsBtn" title="Settings" aria-label="Settings">⚙︎</button>
+    <div class="seg" id="viewSeg">
+      <button data-view="tune" class="on">Tune</button>
+      <button data-view="kit">Kit</button>
+    </div>
+    <button class="icon" id="settingsBtn" title="Drum settings" aria-label="Drum settings">⚙︎</button>
   </header>
 
-  <div id="demoBanner">Demo mode: a simulated drum. Use <b>Tap</b>, <b>Tighten ¼</b> and <b>Loosen ¼</b> to try the flow.</div>
+  <div id="demoBanner">Demo mode: a simulated kit. Use <b>Tap</b>, <b>Tighten ¼</b> and <b>Loosen ¼</b> to try the flow.</div>
 
-  <section class="card" id="drumWrap">
-    <svg id="drum" viewBox="-40 -40 400 400" role="img" aria-label="Drum head with lug status"></svg>
-    <div class="legend">
-      <span><i class="dot" style="background:var(--good)"></i>✓ in tune</span>
-      <span><i class="dot" style="background:var(--warn)"></i>slightly off</span>
-      <span><i class="dot" style="background:var(--crit)"></i>far off</span>
-      <span><i class="dot" style="background:var(--idle)"></i>not measured</span>
-      <span>★ reference</span>
-      <span><i class="dot" style="border:2px dashed var(--accent);background:none"></i>tap spot</span>
+  <!-- ================= TUNE VIEW ================= -->
+  <div class="view on" id="tuneView">
+    <div id="drumRow"><select id="drumSelect" aria-label="Drum"></select></div>
+    <div class="seg" id="modeSeg">
+      <button data-mode="batter">Top head</button>
+      <button data-mode="reso">Bottom head</button>
+      <button data-mode="fund">Pitch check</button>
     </div>
-  </section>
 
-  <section class="card" id="instr">
-    <div id="verdict">
-      <div id="verdictIcon">•</div>
-      <div>
-        <div id="verdictText">Ready</div>
-        <div id="verdictSub">Start the mic, then tap ~2 cm in from lug 1.</div>
+    <section class="card">
+      <svg id="drum" viewBox="-40 -40 400 400" role="img" aria-label="Drum head with lug status"></svg>
+      <div class="legend" id="lugLegend">
+        <span><i class="dot" style="background:var(--good)"></i>✓ on target</span>
+        <span><i class="dot" style="background:var(--warn)"></i>slightly off</span>
+        <span><i class="dot" style="background:var(--crit)"></i>far off</span>
+        <span><i class="dot" style="background:var(--idle)"></i>not measured</span>
+        <span><i class="dot" style="border:2px dashed var(--accent);background:none"></i>where to hit</span>
       </div>
-    </div>
-    <svg id="meter" viewBox="0 0 340 58" aria-label="Distance from target"></svg>
-    <div id="tip"></div>
-    <div class="row">
-      <button id="prevBtn">◀ Prev lug</button>
-      <button id="refBtn">★ Use as reference</button>
-      <button id="nextBtn">Next lug ▶</button>
-    </div>
-    <div id="demoBar">
-      <button id="demoTighten">Tighten ¼</button>
-      <button id="demoTap" class="primary">Tap</button>
-      <button id="demoLoosen">Loosen ¼</button>
-    </div>
-  </section>
+    </section>
 
-  <button id="micBtn" class="primary"><span id="micLabel">🎙 Start listening</span><span id="level"><span id="levelBar"></span></span></button>
-  <div id="status" class="muted"></div>
+    <section class="card" id="instr">
+      <div id="verdict">
+        <div id="verdictIcon">•</div>
+        <div>
+          <div id="verdictText">Ready</div>
+          <div id="verdictSub"></div>
+        </div>
+      </div>
+      <svg id="meter" viewBox="0 0 340 58" aria-label="Distance from target"></svg>
+      <div class="tip strong" id="coarse"></div>
+      <div class="tip" id="tip"></div>
+      <div class="row" id="lugBtns">
+        <button id="prevBtn">◀ Prev lug</button>
+        <button id="refBtn">★ Use as reference</button>
+        <button id="nextBtn">Next lug ▶</button>
+      </div>
+      <div id="demoBar">
+        <button id="demoTighten">Tighten ¼</button>
+        <button id="demoTap" class="primary">Tap</button>
+        <button id="demoLoosen">Loosen ¼</button>
+      </div>
+    </section>
 
-  <section class="card">
-    <div class="stats">
-      <div class="stat"><div class="v" id="stSpread">–</div><div class="l">Spread (Hz)</div></div>
-      <div class="stat"><div class="v" id="stInTune">–</div><div class="l">Lugs in tune</div></div>
-      <div class="stat"><div class="v" id="stTarget">–</div><div class="l">Target (Hz)</div></div>
-    </div>
-    <div class="chartTitle">Progress: spread across lugs after each tap (max − min, Hz)</div>
-    <div id="chartWrap">
-      <svg id="chart" viewBox="0 0 340 150" aria-label="Spread over time"></svg>
-      <div id="tooltip"></div>
-    </div>
-    <details style="margin-top:8px">
-      <summary>Table view</summary>
-      <table class="lugs" id="lugTable"></table>
-    </details>
-    <details style="margin-top:6px">
-      <summary>Last tap spectrum</summary>
-      <canvas id="spec"></canvas>
-      <div class="muted" id="specInfo" style="font-size:12px"></div>
-    </details>
-  </section>
+    <button id="micBtn" class="primary"><span id="micLabel">🎙 Start listening</span><span id="level"><span id="levelBar"></span></span></button>
+    <div id="status" class="muted"></div>
 
-  <section class="card muted" style="font-size:13px">
-    <b style="color:var(--text)">How to tap:</b> mute the other head (lay the drum on a towel or a cushion), rest a finger lightly in the middle of the head you're tuning,
-    and tap gently with a stick about 2–3 cm in from the lug. Hold the phone 20–40 cm away. Always finish by <b>tightening up</b> to pitch.
-  </section>
+    <section class="card" id="progressCard">
+      <div class="stats">
+        <div class="stat"><div class="v" id="st1">–</div><div class="l" id="st1l"></div></div>
+        <div class="stat"><div class="v" id="st2">–</div><div class="l" id="st2l"></div></div>
+        <div class="stat"><div class="v" id="st3">–</div><div class="l" id="st3l"></div></div>
+      </div>
+      <div class="chartTitle" id="chartTitle"></div>
+      <div class="chartWrap">
+        <svg id="chart" viewBox="0 0 340 150" aria-label="Progress over time"></svg>
+        <div class="tooltip" id="tooltip"></div>
+      </div>
+      <details style="margin-top:8px">
+        <summary>Table view</summary>
+        <table class="t" id="lugTable"></table>
+      </details>
+      <details style="margin-top:6px">
+        <summary>Last tap spectrum</summary>
+        <canvas id="spec"></canvas>
+        <div class="muted" id="specInfo" style="font-size:12px"></div>
+      </details>
+    </section>
+
+    <section class="card muted small" id="howTo"></section>
+  </div>
+
+  <!-- ================= KIT VIEW ================= -->
+  <div class="view" id="kitView">
+    <section class="card">
+      <h3>Kit pitch map</h3>
+      <div class="muted small" style="margin-bottom:6px">Each drum's <b style="color:var(--text)">fundamental</b>: the note you hear when you hit the centre. ○ is the plan, ● is your last pitch check. The labels between the toms show the interval.</div>
+      <div class="chartWrap">
+        <svg id="kitChart" viewBox="0 0 340 250" aria-label="Kit pitch map"></svg>
+        <div class="tooltip" id="kitTip"></div>
+      </div>
+      <details style="margin-top:6px">
+        <summary>Table view</summary>
+        <table class="t" id="kitTable"></table>
+      </details>
+    </section>
+
+    <section class="card">
+      <h3>Drums</h3>
+      <div class="muted small">For each drum, even out the top head, then the bottom head, then do a pitch check. Tap a chip to go there.</div>
+      <div id="kitList"></div>
+      <div class="row" style="margin-top:8px"><button id="addDrum">＋ Add drum</button></div>
+    </section>
+
+    <section class="card">
+      <h3>Kit plan</h3>
+      <div class="planGrid">
+        <label>Tom intervals <select id="pInterval"></select></label>
+        <label>Shift all toms
+          <select id="pTranspose">
+            <option value="-3">−3 semitones</option><option value="-2">−2 semitones</option><option value="-1">−1 semitone</option>
+            <option value="0">as planned</option>
+            <option value="1">+1 semitone</option><option value="2">+2 semitones</option><option value="3">+3 semitones</option>
+          </select>
+        </label>
+        <label>Tom sound (top vs bottom head)
+          <select id="pRes">
+            <option value="max">Max sustain: heads equal</option>
+            <option value="high">Long sustain: bottom higher</option>
+            <option value="medium">Medium: bottom higher</option>
+            <option value="low">Short and punchy</option>
+          </select>
+        </label>
+        <label>Snare pitch <select id="pSnare"></select></label>
+        <label id="pKickWrap">Kick pitch <select id="pKick"></select></label>
+      </div>
+      <div class="muted small" id="planExplain" style="margin-top:10px"></div>
+    </section>
+  </div>
 
   <footer>
     <button class="ghost" id="demoBtn">Try demo mode</button>
     <div>Everything stays on this phone. Nothing is uploaded.</div>
+    <div style="margin-top:4px">Pitch targets are based on the Tune-Bot drum tuning guide.</div>
   </footer>
 </main>
 
 <dialog id="settings">
-  <form method="dialog" id="settingsForm">
+  <form method="dialog">
     <h2>Drum settings</h2>
     <label>Name <input type="text" id="fName" maxlength="40"></label>
     <div class="row">
       <label>Type
         <select id="fType">
-          <option value="snare">Snare</option>
-          <option value="rack">Rack tom</option>
-          <option value="floor">Floor tom</option>
-          <option value="kick">Kick</option>
-          <option value="other">Other</option>
+          <option value="snare">Snare</option><option value="tom">Rack tom</option>
+          <option value="floor">Floor tom</option><option value="kick">Kick</option><option value="other">Other</option>
         </select>
       </label>
-      <label>Lugs
-        <select id="fLugs">
-          <option>4</option><option>5</option><option>6</option><option>8</option><option>10</option><option>12</option>
-        </select>
-      </label>
+      <label>Size (inches) <select id="fSize"></select></label>
     </div>
     <div class="row">
-      <label>Head
-        <select id="fHead"><option value="batter">Batter (top)</option><option value="reso">Resonant (bottom)</option></select>
+      <label>Lugs per head
+        <select id="fLugs"><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option><option>12</option></select>
       </label>
       <label>Lug order
         <select id="fOrder"><option value="star">Star (across)</option><option value="clockwise">Clockwise</option></select>
       </label>
     </div>
     <div class="row">
-      <label>Target
+      <label><span id="fTargetLbl">Target for this head</span>
         <select id="fTargetMode">
+          <option value="plan">Kit plan</option>
           <option value="first">Reference lug</option>
           <option value="average">Average of lugs</option>
           <option value="manual">Fixed Hz</option>
@@ -235,7 +283,7 @@
       <label>Fixed target (Hz) <input type="number" id="fManual" min="20" max="2000" step="0.5"></label>
     </div>
     <div class="row">
-      <label>Tolerance
+      <label>Lug tolerance
         <select id="fTol">
           <option value="0.5">±0.5 Hz (picky)</option><option value="1">±1 Hz</option>
           <option value="1.5">±1.5 Hz</option><option value="2">±2 Hz</option><option value="3">±3 Hz (relaxed)</option>
@@ -243,15 +291,15 @@
       </label>
       <label>Mic sensitivity <input type="range" id="fSens" min="1" max="10" step="1"></label>
     </div>
-    <label class="check"><input type="checkbox" id="fAuto"> Move to the next lug automatically when in tune</label>
+    <label class="check"><input type="checkbox" id="fAuto"> Move to the next lug automatically when on target</label>
     <label class="check"><input type="checkbox" id="fVoice"> Speak instructions (hands-free)</label>
     <div class="row" style="margin-top:8px">
-      <button type="button" id="resetBtn">Reset readings</button>
+      <button type="button" id="resetBtn">Reset this head</button>
       <button type="button" id="deleteBtn" class="danger">Delete drum</button>
     </div>
     <div class="row" style="margin-top:8px">
       <button value="cancel">Cancel</button>
-      <button value="save" class="primary" id="saveBtn">Save</button>
+      <button value="save" class="primary">Save</button>
     </div>
   </form>
 </dialog>

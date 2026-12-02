@@ -5,6 +5,13 @@ A free, private drum tuning app that runs in the phone browser. It takes you lug
 **Live:** https://crazysn0wman.github.io/drum-tuner/ (once GitHub Pages is on)
 
 ## Features
+- **Kit plan** (based on the Tune-Bot drum tuning guide): a target note for every drum, and lug targets for the top and bottom heads
+  - Toms are tuned to musical intervals. 10/12/16 defaults to perfect fourths (C3, G2, D2) and can be shifted up or down
+  - Tom sound options: max sustain (heads equal), or the bottom head higher for a shorter sound or a pitch drop
+  - Snare and kick notes come from the guide's tables
+- **Three steps per drum:** top head, bottom head, then a pitch check from a centre hit with the drum on its stand
+- **Kit view:** a pitch map of all drums (plan vs measured, with the intervals between toms) and each drum's status
+- Comes set up for a Pearl Decade Maple kit: 14" snare (8 lugs), 10" and 12" toms, 16" floor tom (6 lugs each)
 - Lug-by-lug guidance in star or clockwise order, for 4–12 lugs
 - Target modes: reference lug (the first one you tap), average of all lugs, or a fixed Hz value
 - Drum diagram with each lug coloured by status, a needle meter, and a progress chart of the spread across lugs
