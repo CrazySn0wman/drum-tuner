@@ -23,6 +23,11 @@ A free, private drum tuning app that runs in the phone browser. It takes you lug
 - Demo mode with a simulated drum, so you can try it without one
 - Works offline and can be added to the home screen. No account and no server. Audio never leaves the phone
 
+## Using it
+- **Tune screen:** pick a drum from the chips at the top, then Top head / Bottom head / Pitch check. The drum head shows a big ↑ / ↓ / ✓ you can read from about a metre away. Prev, Start/Stop and Next stay pinned to the bottom of the screen.
+- **🎯 Test the mic:** tap the same spot 5 times. If the readings agree within about 10 cents, the mic is reliable for that drum.
+- **Add to Home Screen** in Safari. Saved tuning is kept on the phone, and Safari may clear site data that hasn't been used for a while unless the app is on the home screen.
+
 ## How it works
 `dsp.js` catches the tap, skips the stick attack, Hann-windows about 200 ms of the ring, runs a zero-padded FFT and refines the strongest peak in the drum's range with parabolic interpolation. If a strong enough peak sits close to the expected pitch, it's preferred over a louder overtone. `app.js` handles the mic, the UI and the tuning flow.
 

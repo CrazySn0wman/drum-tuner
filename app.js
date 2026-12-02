@@ -245,8 +245,77 @@
   // =====================================================================
   // Handling a hit
   // =====================================================================
+  function analyzeFor(d, samples, sr, ref) {
+    if (d.mode === 'fund') {
+      const p = planFor(d), f = p ? p.fund : null;
+      const [lo, hi] = f ? [f * 0.6, f * 1.6] : [RANGES[d.type][0], RANGES[d.type][1] * 0.6];
+      return D.analyzeTap(samples, sr, { minHz: lo, maxHz: hi, refHz: ref || f });
+    }
+    const [minHz, maxHz] = RANGES[d.type] || RANGES.other;
+    return D.analyzeTap(samples, sr, { minHz, maxHz, refHz: ref });
+  }
+
+  // ---------- Mic test: 5 hits on the same spot, how consistent are the readings? ----------
+  let testing = null; // { vals: [], unclear: 0 }
+  const TEST_N = 5;
+  function handleTest(d, samples, sr) {
+    if (testing.vals.length >= TEST_N) return;
+    const r = d.mode === 'fund' ? null : head(d).readings[currentLug(d)];
+    const ref = testing.vals.length ? testing.vals[0] : (r ? r.hz : d.mode === 'fund' ? null : target(d));
+    const a = analyzeFor(d, samples, sr, ref);
+    if (!a) return;
+    drawSpectrum(a);
+    if (a.clarity < MIN_CLARITY) testing.unclear++;
+    else testing.vals.push(a.hz);
+    renderTest();
+  }
+  function renderTest() {
+    if (!testing) return;
+    const d = drum();
+    $('mtIntro').textContent = d.mode === 'fund'
+      ? 'Hit the centre of the ' + d.name + ' ' + TEST_N + ' times, same strength each time, with the drum on its stand.'
+      : 'Tap lug ' + (currentLug(d) + 1) + ' of the ' + d.name + ' (' + HEAD_NAMES[d.mode].toLowerCase() + ') ' + TEST_N +
+        ' times: same spot, same strength. Mute the other head as usual. Don\'t touch the key in between.';
+    const v = testing.vals;
+    let boxes = '';
+    for (let i = 0; i < TEST_N; i++) boxes += '<div class="mtBox' + (v[i] != null ? ' done' : '') + '">' + (v[i] != null ? fmt(v[i]) : i + 1) + '</div>';
+    $('mtTaps').innerHTML = boxes;
+    let res = '';
+    if (v.length < TEST_N) {
+      res = v.length ? 'Keep going… ' + (TEST_N - v.length) + ' more.' : (mic.on || demo ? 'Listening. Go ahead and tap.' : 'Starting the mic…');
+      if (testing.unclear >= 3) res += ' Several taps weren\'t clean: mute the other head, tap softer, or raise the mic sensitivity in ⚙︎.';
+    } else {
+      const spread = Math.max(...v) - Math.min(...v);
+      const cents = 1200 * Math.log2(Math.max(...v) / Math.min(...v));
+      const mean = avg(v);
+      const sd = Math.sqrt(avg(v.map((x) => (x - mean) * (x - mean))));
+      let kind, head;
+      if (cents <= 10) { kind = 'good'; head = '✓ Reliable. The mic works for this drum.'; }
+      else if (cents <= 25) { kind = 'warn'; head = 'Usable, but a bit noisy.'; }
+      else { kind = 'crit'; head = '✗ Not reliable yet.'; }
+      res = '<div class="mtVerdict" style="border-color:' + COLORS[kind] + '"><b>' + head + '</b><br>' +
+        'Spread ' + fmt(spread) + ' Hz (' + Math.round(cents) + '¢) · average ' + fmt(mean) + ' Hz · ±' + fmt(sd, 2) + ' Hz' +
+        (testing.unclear ? ' · ' + testing.unclear + ' unclear tap' + (testing.unclear > 1 ? 's' : '') + ' ignored' : '') + '</div>';
+      if (kind !== 'good') {
+        res += '<div class="muted small" style="margin-top:8px">Things to try: tap the exact same spot with the same strength; make sure the other head is muted and a finger rests lightly in the middle; ' +
+          'hold the phone 20–40 cm away, pointing at the head; quieter room; adjust mic sensitivity in ⚙︎. Then run the test again. ' +
+          'If one reading is far off from the others, it was probably an overtone: during tuning the app rejects those.</div>';
+      }
+    }
+    $('mtResult').innerHTML = res;
+    $('mtDemoTap').style.display = demo ? '' : 'none';
+  }
+  async function openTest() {
+    clearTimeout(autoTimer);
+    testing = { vals: [], unclear: 0 };
+    renderTest();
+    $('micTest').showModal();
+    if (!mic.on && !demo) { await startMic(); renderTest(); }
+  }
+
   function handleSamples(samples, sampleRate) {
     const d = drum();
+    if (testing) return handleTest(d, samples, sampleRate);
     if (d.mode === 'fund') return handleFund(d, samples, sampleRate);
     const h = head(d), lug = currentLug(d);
     const [minHz, maxHz] = RANGES[d.type] || RANGES.other;
@@ -520,36 +589,60 @@
   }
 
   // ---------------- Tune view ----------------
+  function drumKind(x) {
+    const ks = [headSummary(x, 'batter').kind, headSummary(x, 'reso').kind, fundSummary(x).kind];
+    if (ks.every((k) => k === 'good')) return 'good';
+    if (ks.every((k) => k === 'idle')) return 'idle';
+    return 'warn';
+  }
+
   function renderTune() {
     const d = drum();
-    const sel = $('drumSelect');
-    sel.innerHTML = '';
+    const chips = $('drumChips');
+    chips.innerHTML = '';
     drums().forEach((x) => {
-      const o = document.createElement('option');
-      o.value = x.id; o.textContent = x.name;
-      sel.appendChild(o);
+      const b = document.createElement('button');
+      b.className = 'drumChip' + (x.id === d.id ? ' on' : '');
+      b.innerHTML = '<i class="dot" style="background:' + COLORS[drumKind(x)] + '"></i>' + esc(x.name);
+      b.addEventListener('click', () => { clearTimeout(autoTimer); ctx().current = x.id; lastTap = null; persist(); render(); });
+      chips.appendChild(b);
     });
-    sel.value = d.id;
+    const on = chips.querySelector('.on');
+    if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     document.querySelectorAll('#modeSeg button').forEach((b) => {
       const m = b.dataset.mode;
       const st = m === 'fund' ? fundSummary(d) : headSummary(d, m);
       b.classList.toggle('on', m === d.mode);
-      b.innerHTML = (d.type === 'kick' ? { batter: 'Batter', reso: 'Front head', fund: 'Pitch check' }[m] : HEAD_NAMES[m]) + (st.kind === 'good' ? ' <span style="color:var(--good)">✓</span>' : '');
+      b.innerHTML = (d.type === 'kick' ? { batter: 'Batter', reso: 'Front head', fund: 'Pitch check' }[m] : HEAD_NAMES[m]) +
+        (st.kind === 'good' ? ' <span style="color:var(--good)">✓</span>' : '');
     });
-    renderDrum(d);
     renderInstruction(d);
+    renderDrum(d);
     renderStats(d);
     renderProgress(d);
     renderTable(d);
     renderHowTo(d);
-    $('micLabel').textContent = mic.on ? '■ Stop listening' : '🎙 Start listening';
+    $('micLabel').textContent = mic.on ? '● Listening' : '🎙 Start';
     $('micBtn').classList.toggle('primary', !mic.on);
-    $('lugBtns').style.display = d.mode === 'fund' ? 'none' : '';
-    $('lugLegend').style.display = d.mode === 'fund' ? 'none' : '';
-    $('demoTighten').textContent = d.mode === 'fund' ? 'Tighten top' : 'Tighten ¼';
-    $('demoLoosen').textContent = d.mode === 'fund' ? 'Loosen top' : 'Loosen ¼';
-    $('demoTap').textContent = d.mode === 'fund' ? 'Hit centre' : 'Tap';
+    $('micBtn').classList.toggle('live', mic.on);
+    const fund = d.mode === 'fund';
+    $('prevBtn').style.display = fund ? 'none' : '';
+    $('nextBtn').style.display = fund ? 'none' : '';
+    $('refBtn').style.display = fund ? 'none' : '';
+    $('lugLegend').style.display = fund ? 'none' : '';
+    $('demoTighten').textContent = fund ? 'Tighten top' : 'Tighten ¼';
+    $('demoLoosen').textContent = fund ? 'Loosen top' : 'Loosen ¼';
+    $('demoTap').textContent = fund ? 'Hit centre' : 'Tap';
   }
+
+  // The verdict shown big in the middle of the drum.
+  let V = { bg: 'var(--idle)', icon: '•', title: '', sub: '', big: '' };
+  function setVerdict(bg, icon, title, sub, big) {
+    V = { bg, icon: String(icon), title, sub, big: big || '' };
+    $('verdictSub').textContent = sub;
+    $('stage').dataset.verdict = title;
+  }
+  function setTip(id, text) { $(id).textContent = text || ''; $(id).style.display = text ? '' : 'none'; }
 
   function renderDrum(d) {
     const svg = $('drum');
@@ -557,7 +650,7 @@
     const C = 160, R = 118, LR = 142, fundMode = d.mode === 'fund';
     el('circle', { cx: C, cy: C, r: LR + 4, fill: '#262626', stroke: '#3a3a3a', 'stroke-width': 2 }, svg);
     el('circle', { cx: C, cy: C, r: R, fill: d.mode === 'reso' ? '#2b2d31' : '#2f2d29', stroke: '#4d4a44', 'stroke-width': 2 }, svg);
-    el('circle', { cx: C, cy: C, r: R - 10, fill: 'none', stroke: '#3b3934', 'stroke-width': 1 }, svg);
+    if (V.bg !== 'var(--idle)') el('circle', { cx: C, cy: C, r: R, fill: V.bg, opacity: 0.22 }, svg);
     const pos = (i, rad) => {
       const ang = (-90 + (i * 360) / d.lugs) * (Math.PI / 180);
       return [C + rad * Math.cos(ang), C + rad * Math.sin(ang)];
@@ -568,52 +661,40 @@
         const [x, y] = pos(i, LR);
         el('circle', { cx: x, cy: y, r: 9, fill: '#3a3a3a', stroke: '#191919', 'stroke-width': 2 }, svg);
       }
-      el('circle', { cx: C, cy: C, r: 52, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-dasharray': '5 5' }, svg);
-      const p = planFor(d);
-      const f = d.fund;
-      el('text', { x: C, y: C - 70, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--text-2)' }, svg, 'hit the centre');
-      el('text', { x: C, y: C + 4, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 750, fill: 'var(--text)' }, svg, f ? hzNote(f.hz).name : '—');
-      el('text', { x: C, y: C + 26, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--text-2)' }, svg, f ? fmt(f.hz) + ' Hz' : 'no check yet');
-      if (p) el('text', { x: C, y: C + 84, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--text-2)' }, svg, 'target ' + hzNote(p.fund).name + ' · ' + fmt(p.fund) + ' Hz');
-      return;
+    } else {
+      const h = head(d), cur = currentLug(d), mode = effMode(d);
+      const [tx, ty] = pos(cur, R - 16);
+      el('circle', { cx: tx, cy: ty, r: 7, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, svg);
+      for (let i = 0; i < d.lugs; i++) {
+        const st = lugStatus(d, i);
+        const [x, y] = pos(i, LR);
+        const g = el('g', { class: 'lug' }, svg);
+        if (i === cur) {
+          el('circle', { cx: x, cy: y, r: 21, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, class: 'pulse' }, g);
+          el('circle', { cx: x, cy: y, r: 23, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 4 }, g);
+        }
+        el('circle', { cx: x, cy: y, r: 18, fill: COLORS[st.kind], stroke: '#191919', 'stroke-width': 2 }, g);
+        const isRef = mode === 'first' && h.refLug === i;
+        el('text', { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 700, fill: st.kind === 'idle' ? '#efefef' : '#111' }, g, (isRef ? '★' : '') + (i + 1));
+        if (st.kind !== 'idle' && !isRef) {
+          const [lx, ly] = pos(i, LR + (i === cur ? 46 : 38));
+          el('text', { x: lx, y: ly + 5, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--text)' }, g, st.kind === 'good' ? '✓' : signed(st.diff));
+        }
+        el('circle', { cx: x, cy: y, r: 28, fill: 'transparent' }, g);
+        g.addEventListener('click', () => jumpTo(i));
+      }
     }
 
-    const h = head(d), cur = currentLug(d), mode = effMode(d);
-    const [tx, ty] = pos(cur, R - 20);
-    el('circle', { cx: tx, cy: ty, r: 7, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, svg);
-    for (let i = 0; i < d.lugs; i++) {
-      const st = lugStatus(d, i);
-      const [x, y] = pos(i, LR);
-      const g = el('g', { class: 'lug' }, svg);
-      if (i === cur) {
-        el('circle', { cx: x, cy: y, r: 19, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, class: 'pulse' }, g);
-        el('circle', { cx: x, cy: y, r: 21, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3 }, g);
-      }
-      el('circle', { cx: x, cy: y, r: 16, fill: COLORS[st.kind], stroke: '#191919', 'stroke-width': 2 }, g);
-      const isRef = mode === 'first' && h.refLug === i;
-      el('text', { x, y: y + 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: st.kind === 'idle' ? '#efefef' : '#111' }, g, (isRef ? '★' : '') + (i + 1));
-      if (st.kind !== 'idle' && !isRef) {
-        const [lx, ly] = pos(i, LR + 32);
-        el('text', { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--text)' }, g, st.kind === 'good' ? '✓' : signed(st.diff));
-      }
-      el('circle', { cx: x, cy: y, r: 26, fill: 'transparent' }, g);
-      g.addEventListener('click', () => jumpTo(i));
-    }
-    const t = target(d), r = h.readings[cur];
-    el('text', { x: C, y: C - 4, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 750, fill: 'var(--text)' }, svg, r ? fmt(r.hz) + ' Hz' : '— Hz');
-    el('text', { x: C, y: C + 20, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--text-2)' }, svg,
-      'Lug ' + (cur + 1) + (t != null ? ' · target ' + fmt(t) : ' · no target yet'));
-    el('text', { x: C, y: C + 38, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--text-2)' }, svg,
-      HEAD_NAMES[d.mode].toLowerCase() + ' · step ' + (h.step + 1) + '/' + d.lugs + ' · round ' + (h.passes + 1));
+    // Big, glanceable centre: readable from about a metre away.
+    const glyphFill = V.bg === 'var(--idle)' ? 'var(--text)' : V.bg;
+    el('text', { x: C, y: C - 14, 'text-anchor': 'middle', 'font-size': 92, 'font-weight': 800, fill: glyphFill }, svg, V.icon);
+    el('text', { x: C, y: C + 30, 'text-anchor': 'middle', 'font-size': 28, 'font-weight': 800, fill: 'var(--text)', 'letter-spacing': 0.5 }, svg, V.title.toUpperCase());
+    if (V.big) el('text', { x: C, y: C + 62, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 700, fill: 'var(--text)' }, svg, V.big);
+    let small;
+    if (fundMode) { const p = planFor(d); small = p ? 'target ' + hzNote(p.fund).name + ' · ' + fmt(p.fund) + ' Hz' : 'hit the centre'; }
+    else { const h = head(d), t = target(d); small = 'lug ' + (currentLug(d) + 1) + (t != null ? ' · target ' + fmt(t) + ' Hz' : '') + ' · round ' + (h.passes + 1); }
+    el('text', { x: C, y: C + 86, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--text-2)' }, svg, small);
   }
-
-  function setVerdict(bg, icon, title, sub) {
-    $('verdictIcon').style.background = bg;
-    $('verdictIcon').textContent = icon;
-    $('verdictText').textContent = title;
-    $('verdictSub').textContent = sub;
-  }
-  function setTip(id, text) { $(id).textContent = text || ''; $(id).style.display = text ? '' : 'none'; }
 
   function renderInstruction(d) {
     setTip('tip', ''); setTip('coarse', '');
@@ -631,12 +712,12 @@
       const isRef = mode === 'first' && h.refLug === cur;
       if (t == null || a <= d.tolerance) {
         setVerdict('var(--good)', '✓', isRef ? 'Reference set' : 'On target',
-          fmt(lastTap.hz) + ' Hz' + (isRef ? '' : ' (' + signed(diff) + ' Hz)') + (store.auto ? ' · next lug…' : ' · go to the next lug'));
+          fmt(lastTap.hz) + ' Hz' + (store.auto ? '. Moving to the next lug…' : '. Go to the next lug.'), isRef ? fmt(lastTap.hz) + ' Hz' : signed(diff) + ' Hz');
       } else {
         const up = diff < 0;
         const size = a < 2 ? 'a tiny nudge' : a < 5 ? 'about a quarter turn' : a < 10 ? 'about half a turn' : 'a bigger turn';
         setVerdict(a <= 3 * d.tolerance + 1 ? 'var(--warn)' : 'var(--crit)', up ? '↑' : '↓', up ? 'Tighten' : 'Loosen',
-          fmt(lastTap.hz) + ' Hz is ' + fmt(a) + ' Hz ' + (up ? 'below' : 'above') + ' target. Try ' + size + ', then tap again.');
+          fmt(lastTap.hz) + ' Hz is ' + fmt(a) + ' Hz ' + (up ? 'below' : 'above') + ' target. Try ' + size + ', then tap again.', signed(diff) + ' Hz');
         if (!up) setTip('tip', 'Loosen slightly past the target, then tighten back up to it. The tension settles better that way.');
       }
     } else {
@@ -644,7 +725,8 @@
       setVerdict('var(--idle)', cur + 1, 'Tap lug ' + (cur + 1),
         !mic.on && !demo ? 'Start listening, then tap about 2–3 cm in from lug ' + (cur + 1) + '.'
           : r ? 'Last reading ' + fmt(r.hz) + ' Hz. Tap to re-check.'
-            : t == null ? 'The first lug you tap becomes the reference pitch.' : 'Tap about 2–3 cm in from the lug.');
+            : t == null ? 'The first lug you tap becomes the reference pitch.' : 'Tap about 2–3 cm in from the lug.',
+        r ? fmt(r.hz) + ' Hz' : '');
     }
     // Coarse phase: the whole head is far from the plan, so bring all lugs up/down evenly first.
     const m = measured(h);
@@ -672,21 +754,21 @@
       const a = Math.abs(c);
       const note = hzNote(lastTap.hz).name;
       if (a <= FUND_TOL) {
-        setVerdict('var(--good)', '✓', 'On pitch', note + ' · ' + fmt(lastTap.hz) + ' Hz (' + signedInt(c) + '¢). This drum is done.');
+        setVerdict('var(--good)', '✓', 'On pitch', note + ' · ' + fmt(lastTap.hz) + ' Hz. This drum is done.', note + ' ' + signedInt(c) + '¢');
       } else {
         const up = c < 0;
         const size = a < 50 ? 'a very small amount (⅛ turn or less)' : a < 150 ? 'about ⅛ to ¼ turn' : 'about ¼ turn or more';
-        setVerdict(a <= 100 ? 'var(--warn)' : 'var(--crit)', up ? '↑' : '↓', up ? 'Raise the pitch' : 'Lower the pitch',
+        setVerdict(a <= 100 ? 'var(--warn)' : 'var(--crit)', up ? '↑' : '↓', up ? 'Raise pitch' : 'Lower pitch',
           note + ' · ' + fmt(lastTap.hz) + ' Hz is ' + Math.round(a) + '¢ ' + (up ? 'below' : 'above') + ' ' + hzNote(p.fund).name +
-          '. ' + (up ? 'Tighten' : 'Loosen') + ' every top lug by ' + size + ', the same at each, then hit the centre again.');
+          '. ' + (up ? 'Tighten' : 'Loosen') + ' every top lug by ' + size + ', the same at each, then hit the centre again.', note + ' ' + signedInt(c) + '¢');
         if (a > 200) setTip('coarse', 'That\'s more than a whole tone off. Check that both heads are close to their lug targets before chasing the pitch.');
       }
     } else if (fresh) {
-      setVerdict('var(--good)', '✓', hzNote(lastTap.hz).name, fmt(lastTap.hz) + ' Hz. There\'s no plan for this drum type, so this is just a reading.');
+      setVerdict('var(--good)', '✓', hzNote(lastTap.hz).name, fmt(lastTap.hz) + ' Hz. There\'s no plan for this drum type, so this is just a reading.', fmt(lastTap.hz) + ' Hz');
     } else {
       setVerdict('var(--idle)', '◎', 'Hit the centre', p
         ? 'Target ' + hzNote(p.fund).name + ' (' + fmt(p.fund) + ' Hz). Drum on its stand, both heads free.'
-        : 'Shows the note this drum plays.');
+        : 'Shows the note this drum plays.', d.fund ? 'last ' + hzNote(d.fund.hz).name : '');
     }
     setTip('tip', 'The fundamental is what you actually hear in the mix, so it matters more than hitting the exact lug numbers. ' +
       'The usual fix is to adjust the top head evenly until the fundamental is right.');
@@ -1036,7 +1118,9 @@
   }
 
   function levelLoop() {
-    $('levelBar').style.width = Math.min(100, (mic.on ? mic.level : 0) * 220) + '%';
+    const lv = Math.min(100, (mic.on ? mic.level : 0) * 220) + '%';
+    $('levelBar').style.width = lv;
+    $('mtLevelBar').style.width = lv;
     mic.level *= 0.92;
     requestAnimationFrame(levelLoop);
   }
@@ -1111,7 +1195,10 @@
     const d = newDrum('tom', 13, 6, 'Drum ' + (store.drums.length + 1));
     store.drums.push(d); store.current = d.id; store.view = 'tune'; save(); render(); openSettings();
   });
-  $('drumSelect').addEventListener('change', (e) => { clearTimeout(autoTimer); ctx().current = e.target.value; lastTap = null; persist(); render(); });
+  $('testBtn').addEventListener('click', openTest);
+  $('mtRestart').addEventListener('click', () => { testing = { vals: [], unclear: 0 }; renderTest(); });
+  $('mtDemoTap').addEventListener('click', () => demoTap());
+  $('micTest').addEventListener('close', () => { testing = null; render(); });
   const planChange = () => {
     store.kit = { style: 'custom', toms: $('pInterval').value, transpose: +$('pTranspose').value, res: $('pRes').value, snare: $('pSnare').value, kick: $('pKick').value };
     save(); render();
