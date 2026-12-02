@@ -1,1 +1,23 @@
-# drum-tuner
+# Drum Tuner
+
+A free, private drum tuning app that runs in the phone browser. It takes you lug by lug: you tap near the lug, it listens, and it tells you whether to **tighten** or **loosen** until every lug matches.
+
+**Live:** https://crazysn0wman.github.io/drum-tuner/ (once GitHub Pages is on)
+
+## Features
+- Lug-by-lug guidance in star or clockwise order, for 4–12 lugs
+- Target modes: reference lug (the first one you tap), average of all lugs, or a fixed Hz value
+- Drum diagram with each lug coloured by status, a needle meter, and a progress chart of the spread across lugs
+- Separate settings per drum (snare, toms, kick; batter and reso heads), saved on the phone
+- Spoken instructions if you want them, and the screen stays on while listening
+- Demo mode with a simulated drum, so you can try it without one
+- Works offline and can be added to the home screen. No account and no server. Audio never leaves the phone
+
+## How it works
+`dsp.js` catches the tap, skips the stick attack, Hann-windows about 200 ms of the ring, runs a zero-padded FFT and refines the strongest peak in the drum's range with parabolic interpolation. If a strong enough peak sits close to the expected pitch, it's preferred over a louder overtone. `app.js` handles the mic, the UI and the tuning flow.
+
+## Run locally
+```
+python3 -m http.server 8000
+```
+Then open http://localhost:8000. To use the mic, the page has to be served over HTTPS, or opened on localhost.
